@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Создать счет</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f4f9; padding: 40px; }
+        .form-container { max-width: 750px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        
+        .item-row { display: flex; gap: 15px; margin-bottom: 15px; background: #f9f9f9; padding: 15px; border-radius: 4px; border: 1px dashed #bbb; }
+        .item-row div { flex: 1; }
+        .item-row label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 5px; }
+        .item-row input { width: 100%; padding: 6px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+
+        .btn { width: 100%; padding: 10px; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; margin-top: 10px; text-align: center; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-success:hover { background: #218838; }
+        .btn-primary { background: #0056b3; color: white; margin-bottom: 15px; }
+        .btn-primary:hover { background: #004085; }
+    </style>
+</head>
+<body>
+    <div class="form-container">
+        <h2>Генератор счетов (PDF)</h2>
+        
+        {% if form.errors or formset.errors %}
+            <div style="background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 4px; margin-bottom: 20px; border: 1px solid #f5c6cb;">
+                <strong>Пожалуйста, исправьте ошибки в форме:</strong>
+                {{ form.errors }}
+                {{ formset.errors }}
+            </div>
+        {% endif %}
+        
+        <form method="post">
+            {% csrf_token %}
+            
+            <h3>1. Основная информация</h3>
+            {% for field in form %}
+                <div class="form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+
+            <h3>2. Позиции (Услуги / Товары)</h3>
+            
+            {{ formset.management_form }}
+            
+            <div id="formset-container">
+                {% for item_form in formset %}
+                    <div class="item-row">
+                        {{ item_form.id }}
+                        <div>
+                            <label>Наименование услуги/товара</label>
+                            {{ item_form.item_name }}
+                        </div>
+                        <div style="max-width: 100px;">
+                            <label>Количество</label>
+                            {{ item_form.item_quantity }}
+                        </div>
+                        <div style="max-width: 150px;">
+                            <label>Цена за единицу (руб.)</label>
+                            {{ item_form.item_price }}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <button type="button" class="btn btn-primary" id="add-item-btn">➕ Добавить еще одну услугу</button>
+            <button type="submit" class="btn btn-success">Сгенерировать и скачать PDF</button>
+        </form>
+    </div>
+
+    <script>
+        const addButton = document.getElementById('add-item-btn');
+        const container = document.getElementById('formset-container');
+        const totalForms = document.getElementById('id_items-TOTAL_FORMS');
+
+        addButton.addEventListener('click', () => {
+            const currentFormCount = parseInt(totalForms.value);
+            const rows = container.getElementsByClassName('item-row');
+            
+            if (rows.length === 0) return;
+            
+            const clone = rows[0].cloneNode(true);
+
+            const inputs = clone.getElementsByTagName('input');
+            for (let input of inputs) {
+                if (input.type !== 'hidden') {
+                    input.value = ''; 
+                }
+                
+                const nameAttr = input.getAttribute('name');
+                if (nameAttr) {
+                    input.setAttribute('name', nameAttr.replace(/-0-/g, `-${currentFormCount}-`));
+                    input.setAttribute('id', input.getAttribute('id').replace(/-0-/g, `-${currentFormCount}-`));
+                }
+            }
+
+            const hiddenId = clone.querySelector('input[type="hidden"]');
+            if (hiddenId) hiddenId.remove();
+
+            container.appendChild(clone);
+            totalForms.value = currentFormCount + 1;
+        });
+    </script>
+</body>
+</html>
